@@ -1,6 +1,6 @@
 import pytest
 
-from tools_chat import calculate
+from tools_chat import calculate, days_between
 
 
 @pytest.mark.parametrize(
@@ -22,3 +22,27 @@ def test_divide_by_zero():
 
 def test_unknown_operation():
     assert calculate(2, 3, "power") == "Error: unknown operation power"
+
+
+@pytest.mark.parametrize(
+    "start, end, expected",
+    [
+        ("2026-05-05", "2026-05-05", 0),
+        ("2026-03-01", "2026-11-30", 274),
+        ("2024-02-28", "2024-03-01", 2),
+    ],
+)
+def test_days_between(start, end, expected):
+    assert days_between(start, end) == expected
+
+
+def test_days_between_negative():
+    result = days_between("2026-11-30", "2026-03-01")
+    assert result < 0
+    assert result == -274
+
+
+def test_days_between_invalid():
+    result = days_between("2026-13-45", "2026-03-01")
+    assert isinstance(result, str)
+    assert result.startswith("Error:")

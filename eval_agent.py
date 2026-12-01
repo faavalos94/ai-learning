@@ -49,6 +49,12 @@ TEST_CASES = [
         "must_not_use": [],
     },
     {
+        "question": "How many days are there between March 1, 2026 and November 30, 2026?",
+        "reference": "274 days.",
+        "must_use": ["days_between"],
+        "must_not_use": [],
+    },
+    {
         "question": "What's the dress code?",
         "reference": "UNANSWERABLE",
         "must_use": ["search_handbook"],
