@@ -29,6 +29,22 @@ TOOLS = [
             "required": ["a", "b", "operation"],
         },
     },
+    {
+        "name": "days_between",
+        "description": (
+            "Count the exact number of days from start_date to end_date (both YYYY-MM-DD). "
+            "Negative if end_date is before start_date. "
+            "Always use this for date differences instead of counting yourself."
+        ),
+        "input_schema": {
+            "type": "object",
+            "properties": {
+                "start_date": {"type": "string", "description": "Start date in YYYY-MM-DD format."},
+                "end_date": {"type": "string", "description": "End date in YYYY-MM-DD format."},
+            },
+            "required": ["start_date", "end_date"],
+        },
+    },
 ]
 
 
@@ -50,11 +66,22 @@ def calculate(a, b, operation):
     return f"Error: unknown operation {operation}"
 
 
+def days_between(start_date, end_date):
+    try:
+        start = datetime.strptime(start_date, "%Y-%m-%d").date()
+        end = datetime.strptime(end_date, "%Y-%m-%d").date()
+    except (ValueError, TypeError):
+        return f"Error: invalid date ({start_date!r}, {end_date!r}), expected YYYY-MM-DD"
+    return (end - start).days
+
+
 def run_tool(name, tool_input):
     if name == "get_current_datetime":
         return get_current_datetime()
     if name == "calculate":
         return calculate(tool_input["a"], tool_input["b"], tool_input["operation"])
+    if name == "days_between":
+        return days_between(tool_input["start_date"], tool_input["end_date"])
     return f"Error: unknown tool {name}"
 
 
