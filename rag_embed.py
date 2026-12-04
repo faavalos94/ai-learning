@@ -28,19 +28,23 @@ def cosine_similarity(a, b):
     return dot / (length_a * length_b)
 
 
+def score_chunks(query_vector, chunks):
+    # Keep scores in a local list, not on the chunk dicts: api.py shares one
+    # chunks list across concurrent requests.
+    scored = [(cosine_similarity(query_vector, c["embedding"]), c) for c in chunks]
+    return sorted(scored, key=lambda pair: pair[0], reverse=True)
+
+
 def rank_chunks(query_vector, chunks, k=2):
-    for chunk in chunks:
-        chunk["score"] = cosine_similarity(query_vector, chunk["embedding"])
-    ranked = sorted(chunks, key=lambda c: c["score"], reverse=True)
-    return ranked[:k]
+    return [chunk for _, chunk in score_chunks(query_vector, chunks)[:k]]
 
 
 def retrieve(question, chunks, k=2):
     query_vector = vo.embed([question], model=EMBED_MODEL, input_type="query").embeddings[0]
-    ranked = rank_chunks(query_vector, chunks, k=len(chunks))
-    for chunk in ranked:
-        print(f"  {chunk['score']:.3f}  {chunk['title']}")
-    return ranked[:k]
+    scored = score_chunks(query_vector, chunks)
+    for score, chunk in scored:
+        print(f"  {score:.3f}  {chunk['title']}")
+    return [chunk for _, chunk in scored[:k]]
 
 
 def generate_answer(question, retrieved):
