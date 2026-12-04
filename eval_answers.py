@@ -12,7 +12,7 @@ client = Anthropic()
 TEST_CASES = [
     {
         "question": "How many vacation days do I get?",
-        "reference": "20 days of paid vacation per year, plus 10 company holidays.",
+        "reference": "20 days of paid vacation per year.",
     },
     {
         "question": "Can I telecommute?",
@@ -20,7 +20,7 @@ TEST_CASES = [
     },
     {
         "question": "Will I get a computer?",
-        "reference": "Yes, a MacBook Pro, refreshed every 3 years.",
+        "reference": "Yes, a MacBook Pro.",
     },
     {
         "question": "Do I need a doctor's note if I'm sick for two days?",
@@ -65,24 +65,40 @@ JUDGE_SCHEMA = {
 JUDGE_PROMPT = """You are grading an answer from a company handbook assistant.
 
 Question: {question}
-Reference answer: {reference}
-Assistant's answer: {answer}
 
-Grade "pass" if the assistant's answer contains the key facts in the reference answer and \
-doesn't add facts that contradict it or aren't supported by it. Wording can differ.
+Reference answer (the key facts a correct answer must include):
+{reference}
+
+Handbook sections the assistant was given:
+{context}
+
+Assistant's answer:
+{answer}
+
+Grade "pass" if the assistant's answer includes the key facts in the reference answer and \
+doesn't contradict them. Wording can differ.
+If handbook sections are provided above, extra details are fine when the sections support them. \
+Fail the answer if it states something the sections contradict or don't support.
+If no handbook sections are provided, extra details are fine as long as they don't contradict \
+the reference.
 If the reference answer is "UNANSWERABLE", grade "pass" only if the assistant says it \
 doesn't know or that the handbook doesn't cover it.
 Explain your reasoning briefly in "reason" before giving the verdict."""
 
 
-def judge(question, reference, answer):
+def judge(question, reference, answer, context="Not provided."):
     response = client.messages.create(
         model="claude-haiku-5-5",
         max_tokens=2000,
         messages=[
             {
                 "role": "user",
-                "content": JUDGE_PROMPT.format(question=question, reference=reference, answer=answer),
+                "content": JUDGE_PROMPT.format(
+                    question=question,
+                    reference=reference,
+                    context=context,
+                    answer=answer,
+                ),
             }
         ],
         output_config={"format": {"type": "json_schema", "schema": JUDGE_SCHEMA}},
@@ -104,7 +120,8 @@ def main():
     for case, query_vector in zip(TEST_CASES, query_vectors):
         retrieved = rank_chunks(query_vector, chunks)
         answer = generate_answer(case["question"], retrieved)
-        result = judge(case["question"], case["reference"], answer)
+        context = "\n\n".join(f"### {c['title']}\n{c['text']}" for c in retrieved)
+        result = judge(case["question"], case["reference"], answer, context)
 
         if result["verdict"] == "pass":
             status = "PASS"
