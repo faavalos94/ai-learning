@@ -1,31 +1,28 @@
-# Spec: days_between tool
+# Spec: Fix race condition in rank_chunks
 
-## Goal
-Let the agent count the days between two dates exactly, instead of estimating.
+## Problem
+rank_chunks in rag_embed.py stores scores on the shared chunk dictionaries (chunk["score"] = ...).
+In api.py, all requests share one chunks list, so concurrent requests can overwrite each other's
+scores mid-sort and return the wrong sections.
 
 ## Requirements
-- Add a function `days_between(start_date, end_date)` to tools_chat.py. Dates are strings in YYYY-MM-DD format.
-- Return the number of days from start to end as an integer. Negative if end is before start.
-- If either date isn't a valid YYYY-MM-DD date, return a string starting with "Error:" instead of crashing.
-- Register it in TOOLS with a clear description, and handle it in run_tool.
-- In agent.py, add one sentence to SYSTEM_PROMPT telling the agent to use days_between for any date differences.
+- rank_chunks must not modify the chunks list or any chunk dictionary.
+- Compute scores in a local variable, then sort by them.
+- Keep the same function signature, rank_chunks(query_vector, chunks, k=2), and return the top k chunk dictionaries, best first.
+- retrieve must still print every section's score, highest first. Update it to get the scores without reading chunk["score"].
+- Remove any other code that reads chunk["score"].
 
 ## Tests
-- Add pytest tests to test_tools.py:
-  - same date → 0
-  - 2026-03-01 to 2026-11-30 → 274
-  - leap year: 2024-02-28 to 2024-03-01 → 2
-  - end before start → negative number
-  - invalid date like "2026-13-45" → string starting with "Error:"
-- Add a case to TEST_CASES in eval_agent.py:
-  - question: "How many days are there between March 1, 2026 and November 30, 2026?"
-  - reference: "274 days."
-  - must_use: ["days_between"], must_not_use: []
+- Add test_rag_embed.py with pytest tests that use small fake vectors (no API calls):
+  - Three chunks with embeddings [1, 0], [0, 1], [0.7, 0.7], and query vector [1, 0]:
+    the order is [1, 0] first, then [0.7, 0.7], then [0, 1].
+  - k=2 returns exactly 2 chunks.
+  - After calling rank_chunks, no chunk dictionary has a "score" key, and the chunks list is in its original order.
 
 ## Out of scope
-- Don't change any other tools, the handbook, or the RAG code.
+- Don't change api.py, agent.py, eval files, or how embeddings are created.
 - Don't add new packages.
 
 ## Done when
-- `python -m pytest -v` passes.
-- The new case passes in `python eval_agent.py`.
+- `python -m pytest -v` passes, including the existing tests.
+- `python eval_answers.py` scores the same as before this change.
